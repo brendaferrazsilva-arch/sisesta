@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Clientes — Estacionamento Inteligente{% endblock %}
+{% block header_title %}Cadastro de Clientes{% endblock %}
+{% block header_sub %}Gerencie mensalistas e veículos cadastrados{% endblock %}
+{% block nav_clientes %}active{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2 id="form-title">➕ Novo Cliente</h2>
+    <form id="form-cliente" novalidate>
+        <input type="hidden" id="cliente-id">
+        <div class="form-grid">
+            <div>
+                <label>Nome completo *</label>
+                <input type="text" id="nome" required minlength="3" maxlength="120"
+                       placeholder="João da Silva" autocomplete="off">
+            </div>
+            <div>
+                <label>Placa *</label>
+                <input type="text" id="placa" required maxlength="7"
+                       placeholder="ABC1234 ou ABC1D23" autocomplete="off">
+            </div>
+            <div>
+                <label>Telefone</label>
+                <input type="text" id="telefone" placeholder="(11) 99999-9999"
+                       autocomplete="off">
+            </div>
+            <div>
+                <label>E-mail</label>
+                <input type="email" id="email" placeholder="joao@email.com"
+                       autocomplete="off">
+            </div>
+            <div class="full">
+                <label>Observações</label>
+                <textarea id="observacoes" maxlength="500"
+                          placeholder="Ex: mensalista, veículo próprio..."></textarea>
+            </div>
+        </div>
+        <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary" id="btn-salvar">💾 Cadastrar</button>
+            <button type="button" class="btn btn-secondary" id="btn-cancelar"
+                    style="display:none;">Cancelar edição</button>
+        </div>
+        <div id="msg-form" class="msg"></div>
+    </form>
+</div>
+
+<div class="card">
+    <h2>📋 Clientes cadastrados (<span id="total">0</span>)</h2>
+    <div class="search-bar">
+        <input type="text" id="busca"
+               placeholder="🔍 Buscar por nome, placa ou telefone...">
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Placa</th>
+                    <th>Telefone</th>
+                    <th>E-mail</th>
+                    <th>Veículos</th>
+                    <th style="text-align:right;">Ações</th>
+                </tr>
+            </thead>
+            <tbody id="tabela"></tbody>
+        </table>
+    </div>
+    <div id="vazio" class="empty" style="display:none;">
+        Nenhum cliente cadastrado ainda.
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const $ = id => document.getElementById(id);
+let clientesCache = [];
+
+function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+}
+
+function formatarTelefone(tel) {
+    const d = String(tel || '').replace(/\D/g, '');
+    if (d.length === 11) return d.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+    if (d.length === 10) return d.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3');
+    return tel || '';
+}
+
+function mostrarMsg(texto, tipo='ok') {
+    const m = $('msg-form');
+    m.textContent = texto;
+    m.className = 'msg ' + tipo;
+    const tempo = tipo === 'err' ? 7000 : 4000;
+    clearTimeout(mostrarMsg._t);
+    mostrarMsg._t = setTimeout(() => { m.className = 'msg'; }, tempo);
+}
+
+function limparForm() {
+    $('cliente-id').value = '';
+    ['nome','placa','telefone','email','observacoes'].forEach(f => $(f).value = '');
+    $('form-title').textContent = '➕ Novo Cliente';
+    $('btn-salvar').textContent = '💾 Cadastrar';
+    $('btn-cancelar').style.display = 'none';
+}
+
+async function carregarClientes(busca='') {
+    const url = '/api/clientes' + (busca ? '?busca=' + encodeURIComponent(busca) : '');
+    try {
+        const res = await fetch(url);
+        clientesCache = await res.json();
+    } catch {
+        clientesCache = [];
+    }
+
+    const tbody = $('tabela');
+    tbody.innerHTML = '';
+    $('total').textContent = clientesCache.length;
+    $('vazio').style.display = clientesCache.length ? 'none' : 'block';
+
+    for (const c of clientesCache) {
+        // Busca veículos do cliente (para coluna "Veículos")
+        let veiculos = [];
+        try {
+            const rv = await fetch(`/api/veiculos/cliente/${c.id}`);
+            if (rv.ok) veiculos = await rv.json();
+        } catch {}
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>${esc(c.nome)}</strong></td>
+            <td><span class="plate-tag">${esc(c.placa)}</span></td>
+            <td>${esc(formatarTelefone(c.telefone)) || '—'}</td>
+            <td>${esc(c.email) || '—'}</td>
+            <td>
+                <span class="plate-tag" title="${veiculos.map(v => v.placa).join(', ') || 'Nenhum veículo'}">
+                    🚗 ${veiculos.length}
+                </span>
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+                <button class="btn btn-warning btn-sm" data-editar="${c.id}" title="Editar">✏️</button>
+                <button class="btn btn-danger  btn-sm" data-remover="${c.id}" title="Excluir">🗑️</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    }
+}
+
+$('form-cliente').addEventListener('submit', async e => {
+    e.preventDefault();
+    const id = $('cliente-id').value;
+    const payload = {
+        nome: $('nome').value.trim(),
+        placa: $('placa').value.trim(),
+        telefone: $('telefone').value.trim(),
+        email: $('email').value.trim(),
+        observacoes: $('observacoes').value.trim()
+    };
+
+    if (payload.nome.length < 3)
+        return mostrarMsg('❌ Nome deve ter pelo menos 3 caracteres.', 'err');
+    if (!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(payload.placa))
+        return mostrarMsg('❌ Placa inválida. Use ABC1234 ou ABC1D23.', 'err');
+
+    const url = id ? `/api/clientes/${id}` : '/api/clientes';
+    const method = id ? 'PUT' : 'POST';
+
+    try {
+        const res = await fetch(url, {
+            method,
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) return mostrarMsg('❌ ' + (data.error || 'Erro ao salvar.'), 'err');
+        mostrarMsg(id ? '✅ Cliente atualizado!' : '✅ Cliente cadastrado!', 'ok');
+        limparForm();
+        carregarClientes($('busca').value);
+    } catch {
+        mostrarMsg('❌ Erro de conexão com o servidor.', 'err');
+    }
+});
+
+$('tabela').addEventListener('click', async e => {
+    const btnEdit = e.target.closest('[data-editar]');
+    const btnRem  = e.target.closest('[data-remover]');
+
+    if (btnEdit) {
+        const c = clientesCache.find(x => x.id == btnEdit.dataset.editar);
+        if (!c) return;
+        $('cliente-id').value = c.id;
+        $('nome').value = c.nome;
+        $('placa').value = c.placa;
+        $('telefone').value = formatarTelefone(c.telefone);
+        $('email').value = c.email || '';
+        $('observacoes').value = c.observacoes || '';
+        $('form-title').textContent = '✏️ Editar Cliente';
+        $('btn-salvar').textContent = '💾 Salvar Alterações';
+        $('btn-cancelar').style.display = 'inline-flex';
+        window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+
+    if (btnRem) {
+        if (!confirm('Remover este cliente?')) return;
+        try {
+            const res = await fetch('/api/clientes/' + btnRem.dataset.remover,
+                                    {method: 'DELETE'});
+            const data = await res.json();
+            if (res.ok) {
+                mostrarMsg('✅ Cliente removido.', 'ok');
+                carregarClientes($('busca').value);
+            } else {
+                mostrarMsg('❌ ' + (data.error || 'Erro ao remover.'), 'err');
+            }
+        } catch {
+            mostrarMsg('❌ Erro de conexão com o servidor.', 'err');
+        }
+    }
+});
+
+$('btn-cancelar').addEventListener('click', limparForm);
+
+let timerBusca;
+$('busca').addEventListener('input', e => {
+    clearTimeout(timerBusca);
+    timerBusca = setTimeout(() => carregarClientes(e.target.value), 250);
+});
+
+$('placa').addEventListener('input', e => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+});
+
+$('telefone').addEventListener('input', e => {
+    let v = e.target.value.replace(/\D/g, '').slice(0, 11);
+    if (v.length > 6) v = v.replace(/(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3');
+    else if (v.length > 2) v = v.replace(/(\d{2})(\d{0,5})/, '($1) $2');
+    e.target.value = v;
+});
+
+carregarClientes();
+</script>
+{% endblock %}

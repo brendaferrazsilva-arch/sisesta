@@ -1,0 +1,312 @@
+{% extends "base.html" %}
+{% block title %}Vagas — Estacionamento Inteligente{% endblock %}
+{% block header_title %}Mapa de Vagas{% endblock %}
+{% block header_sub %}Clique em uma vaga para estacionar ou liberar{% endblock %}
+{% block nav_home %}active{% endblock %}
+
+{% block content %}
+<!-- ESTATÍSTICAS -->
+<div class="stats">
+    <div class="stat">
+        <div class="ico">🅿️</div>
+        <div>
+            <div class="num" id="stat-total">0</div>
+            <div class="lbl">Total de vagas</div>
+        </div>
+    </div>
+    <div class="stat free">
+        <div class="ico">✅</div>
+        <div>
+            <div class="num" id="stat-livres">0</div>
+            <div class="lbl">Vagas livres</div>
+        </div>
+    </div>
+    <div class="stat busy">
+        <div class="ico">🚗</div>
+        <div>
+            <div class="num" id="stat-ocupadas">0</div>
+            <div class="lbl">Vagas ocupadas</div>
+        </div>
+    </div>
+</div>
+
+<!-- BUSCA -->
+<div class="card">
+    <h2>🔍 Buscar veículo por placa</h2>
+    <div class="search-bar">
+        <input type="text" id="busca-placa" maxlength="7" placeholder="Digite a placa (ex: ABC1234)">
+        <button class="btn btn-primary" id="btn-buscar">Buscar</button>
+    </div>
+    <div id="resultado-busca" class="msg"></div>
+</div>
+
+<!-- MAPA DE VAGAS -->
+<div class="card">
+    <h2>🗺️ Mapa de Vagas</h2>
+    <div id="grid-vagas" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:12px;"></div>
+</div>
+
+<!-- HISTÓRICO -->
+<div class="card">
+    <h2>📊 Histórico de Permanências</h2>
+    <div class="search-bar">
+        <input type="text" id="busca-hist" maxlength="7" placeholder="Filtrar por placa (opcional)">
+        <button class="btn btn-secondary" id="btn-hist">🔄 Atualizar</button>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Vaga</th>
+                    <th>Placa</th>
+                    <th>Entrada</th>
+                    <th>Saída</th>
+                    <th>Duração</th>
+                    <th style="text-align:right;">Valor</th>
+                </tr>
+            </thead>
+            <tbody id="tabela-hist"></tbody>
+        </table>
+    </div>
+    <div id="vazio-hist" class="empty" style="display:none;">Sem permanências registradas.</div>
+</div>
+
+<!-- MODAL: ESTACIONAR -->
+<div class="modal-overlay" id="modal-estacionar">
+    <div class="modal">
+        <h3>Estacionar veículo</h3>
+        <p>Vaga <strong id="modal-vaga-num">—</strong></p>
+        <label>Placa do veículo</label>
+        <input type="text" id="input-placa" maxlength="7" placeholder="ABC1234" autocomplete="off">
+        <div id="cliente-info" style="margin-top:10px; font-size:.85rem; color: var(--muted);"></div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="fecharModal('estacionar')">Cancelar</button>
+            <button class="btn btn-primary" id="btn-confirmar-estacionar">Estacionar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: SAIR -->
+<div class="modal-overlay" id="modal-sair">
+    <div class="modal">
+        <h3>Liberar vaga</h3>
+        <p>Confirme a saída do veículo</p>
+        <div style="background:#f8fafc; padding:14px; border-radius:10px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                <span style="color:var(--muted); font-size:.85rem;">Vaga</span>
+                <strong id="sair-vaga">—</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                <span style="color:var(--muted); font-size:.85rem;">Placa</span>
+                <strong id="sair-placa">—</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                <span style="color:var(--muted); font-size:.85rem;">Permanência</span>
+                <strong id="sair-tempo">—</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between; padding-top:10px; border-top:1px solid var(--border);">
+                <span style="color:var(--muted); font-size:.85rem;">Valor a pagar</span>
+                <strong style="color:var(--success); font-size:1.2rem;" id="sair-valor">R$ 0,00</strong>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="fecharModal('sair')">Cancelar</button>
+            <button class="btn btn-danger" id="btn-confirmar-sair">Confirmar saída</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const $ = id => document.getElementById(id);
+let vagaSelecionada = null;
+
+// ─── Carregar vagas ─────────────────────────────────
+async function carregarVagas() {
+    const res = await fetch('/api/vagas');
+    const vagas = await res.json();
+    const grid = $('grid-vagas');
+    grid.innerHTML = '';
+
+    vagas.forEach(v => {
+        const ocupada = v.ocupada === 1;
+        const el = document.createElement('div');
+        el.style.cssText = `
+            border-radius: 12px; padding: 16px 10px; cursor: pointer;
+            text-align: center; font-weight: 600; transition: all .2s;
+            border: 2px solid ${ocupada ? '#fecaca' : '#bbf7d0'};
+            background: ${ocupada ? '#fef2f2' : '#ecfdf5'};
+            color: ${ocupada ? '#991b1b' : '#065f46'};
+        `;
+        el.innerHTML = `
+            <div style="font-size:.7rem; opacity:.7; text-transform:uppercase; letter-spacing:.05em;">Vaga</div>
+            <div style="font-size:1.6rem; line-height:1.1; margin:2px 0 6px;">${v.numero}</div>
+            <div style="font-size:.78rem;">${ocupada ? '🚗 ' + v.placa : '✅ Livre'}</div>
+        `;
+        if (ocupada && v.valor_atual !== undefined) {
+            el.innerHTML += `
+                <div style="font-size:.72rem; margin-top:6px; padding-top:6px; border-top:1px dashed ${ocupada ? '#fca5a5' : '#86efac'}; opacity:.85;">
+                    R$ ${v.valor_atual.toFixed(2).replace('.', ',')}
+                </div>`;
+        }
+        el.addEventListener('mouseenter', () => el.style.transform = 'translateY(-3px)');
+        el.addEventListener('mouseleave', () => el.style.transform = 'translateY(0)');
+        el.addEventListener('click', () => ocupada ? abrirSair(v) : abrirEstacionar(v));
+        grid.appendChild(el);
+    });
+
+    const livres = vagas.filter(v => !v.ocupada).length;
+    $('stat-total').textContent = vagas.length;
+    $('stat-livres').textContent = livres;
+    $('stat-ocupadas').textContent = vagas.length - livres;
+}
+
+// ─── Modal estacionar ───────────────────────────────
+function abrirEstacionar(v) {
+    vagaSelecionada = v;
+    $('modal-vaga-num').textContent = v.numero;
+    $('input-placa').value = '';
+    $('cliente-info').textContent = '';
+    $('modal-estacionar').classList.add('show');
+    setTimeout(() => $('input-placa').focus(), 100);
+}
+
+async function confirmarEstacionar() {
+    const placa = $('input-placa').value.trim().toUpperCase();
+    if (!placa) return alert('Digite a placa.');
+
+    const res = await fetch('/api/estacionar', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({numero: vagaSelecionada.numero, placa})
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || 'Erro ao estacionar.');
+    fecharModal('estacionar');
+    carregarVagas();
+}
+
+// ─── Modal sair ─────────────────────────────────────
+async function abrirSair(v) {
+    vagaSelecionada = v;
+    $('sair-vaga').textContent = v.numero;
+    $('sair-placa').textContent = v.placa;
+    $('sair-tempo').textContent = '—';
+    $('sair-valor').textContent = 'R$ 0,00';
+
+    const res = await fetch(`/api/calcular/${v.numero}`);
+    if (res.ok) {
+        const d = await res.json();
+        $('sair-tempo').textContent = `${d.horas}h (${d.minutos} min)`;
+        $('sair-valor').textContent = 'R$ ' + d.valor.toFixed(2).replace('.', ',');
+    }
+    $('modal-sair').classList.add('show');
+}
+
+async function confirmarSair() {
+    const res = await fetch('/api/sair', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({numero: vagaSelecionada.numero})
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || 'Erro ao registrar saída.');
+    fecharModal('sair');
+    carregarVagas();
+    carregarHistorico();
+    setTimeout(() => {
+        alert(`Veículo ${data.placa} saiu.\nTotal a pagar: R$ ${data.valor.toFixed(2).replace('.', ',')}`);
+    }, 200);
+}
+
+function fecharModal(nome) {
+    $(`modal-${nome}`).classList.remove('show');
+}
+
+// ─── Busca veículo ──────────────────────────────────
+async function buscar() {
+    const placa = $('busca-placa').value.trim().toUpperCase();
+    if (!placa) return;
+    const res = await fetch(`/api/buscar?placa=${placa}`);
+    const data = await res.json();
+    const box = $('resultado-busca');
+    if (res.ok) {
+        box.className = 'msg ok';
+        box.textContent = `✅ Veículo ${data.placa} está na vaga ${data.numero} desde ${data.hora_entrada}.`;
+    } else {
+        box.className = 'msg err';
+        box.textContent = '❌ ' + (data.error || 'Veículo não encontrado.');
+    }
+}
+
+// ─── Histórico ──────────────────────────────────────
+async function carregarHistorico() {
+    const placa = $('busca-hist').value.trim().toUpperCase();
+    const url = '/api/historico' + (placa ? `?placa=${placa}` : '');
+    const res = await fetch(url);
+    const rows = await res.json();
+    const tbody = $('tabela-hist');
+    tbody.innerHTML = '';
+    $('vazio-hist').style.display = rows.length ? 'none' : 'block';
+
+    rows.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>${r.vaga_numero}</strong></td>
+            <td><span class="plate-tag">${r.placa}</span></td>
+            <td>${r.hora_entrada}</td>
+            <td>${r.hora_saida}</td>
+            <td>${r.horas_cobradas}h (${r.minutos} min)</td>
+            <td style="text-align:right; color:var(--success); font-weight:600;">
+                R$ ${r.valor_pago.toFixed(2).replace('.', ',')}
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// ─── Eventos ────────────────────────────────────────
+$('btn-confirmar-estacionar').onclick = confirmarEstacionar;
+$('btn-confirmar-sair').onclick = confirmarSair;
+$('btn-buscar').onclick = buscar;
+$('btn-hist').onclick = carregarHistorico;
+
+$('busca-placa').addEventListener('keydown', e => e.key === 'Enter' && buscar());
+$('busca-hist').addEventListener('keydown', e => e.key === 'Enter' && carregarHistorico());
+$('input-placa').addEventListener('keydown', e => e.key === 'Enter' && confirmarEstacionar());
+
+// Auto-uppercase + consulta cliente
+$('input-placa').addEventListener('input', async (e) => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+    const placa = e.target.value;
+    $('cliente-info').textContent = '';
+    if (placa.length >= 7) {
+        const res = await fetch(`/api/clientes/placa/${placa}`);
+        if (res.ok) {
+            const c = await res.json();
+            $('cliente-info').innerHTML = `👤 Cliente cadastrado: <strong>${c.nome}</strong>`;
+        }
+    }
+});
+
+$('busca-placa').addEventListener('input', e => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+});
+$('busca-hist').addEventListener('input', e => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
+});
+
+// Overlay fecha modal
+document.querySelectorAll('.modal-overlay').forEach(ov => {
+    ov.addEventListener('click', e => {
+        if (e.target === ov) ov.classList.remove('show');
+    });
+});
+
+// Inicialização
+carregarVagas();
+carregarHistorico();
+setInterval(carregarVagas, 15000);
+</script>
+{% endblock %}

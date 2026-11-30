@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Estacionamento Inteligente{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+    --bg-1: #0f172a;
+    --bg-2: #1e293b;
+    --card: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --primary: #6366f1;
+    --primary-d: #4f46e5;
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --border: #e2e8f0;
+    --radius: 14px;
+    --shadow: 0 10px 30px rgba(15, 23, 42, .08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #1e293b 0%, #0f172a 60%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 48px;
+    -webkit-font-smoothing: antialiased;
+}
+.container { max-width: 1200px; margin: 0 auto; }
+
+/* HEADER */
+.topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 28px; flex-wrap: wrap; gap: 16px;
+}
+.brand { display: flex; align-items: center; gap: 12px; color: #fff; }
+.brand .logo {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--primary), #8b5cf6);
+    font-size: 1.4rem;
+    box-shadow: 0 8px 20px rgba(99, 102, 241, .4);
+}
+.brand h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
+.brand p { font-size: .8rem; color: #94a3b8; margin-top: 2px; }
+
+.nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.nav a {
+    color: #cbd5e1; text-decoration: none; font-weight: 500; font-size: .9rem;
+    padding: 10px 18px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.1);
+    background: rgba(255,255,255,.04);
+    transition: all .2s;
+}
+.nav a:hover { background: rgba(255,255,255,.1); color: #fff; }
+.nav a.active {
+    background: var(--primary); color: #fff; border-color: var(--primary);
+    box-shadow: 0 6px 16px rgba(99,102,241,.4);
+}
+
+/* CARDS */
+.card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 24px; box-shadow: var(--shadow);
+    margin-bottom: 20px;
+}
+.card h2 {
+    font-size: 1.1rem; font-weight: 700; color: var(--text);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+}
+
+/* STATS */
+.stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px; margin-bottom: 20px;
+}
+.stat {
+    background: #fff; border-radius: var(--radius);
+    padding: 18px 20px; box-shadow: var(--shadow);
+    display: flex; align-items: center; gap: 14px;
+    border-left: 4px solid var(--primary);
+}
+.stat.free { border-left-color: var(--success); }
+.stat.busy { border-left-color: var(--danger); }
+.stat .ico {
+    width: 44px; height: 44px; border-radius: 10px;
+    display: grid; place-items: center; font-size: 1.3rem;
+    background: #eef2ff; color: var(--primary);
+}
+.stat.free .ico { background: #ecfdf5; color: var(--success); }
+.stat.busy .ico { background: #fef2f2; color: var(--danger); }
+.stat .num { font-size: 1.6rem; font-weight: 800; line-height: 1; color: var(--text); }
+.stat .lbl { font-size: .78rem; color: var(--muted); font-weight: 500; margin-top: 4px; }
+
+/* FORMS */
+.form-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+}
+.form-grid .full { grid-column: 1 / -1; }
+label {
+    display: block; font-size: .78rem; font-weight: 600;
+    color: var(--muted); margin-bottom: 6px;
+    text-transform: uppercase; letter-spacing: .04em;
+}
+input, textarea, select {
+    width: 100%; padding: 11px 14px;
+    border: 1.5px solid var(--border); border-radius: 10px;
+    font-size: .95rem; font-family: inherit; color: var(--text);
+    background: #f8fafc; transition: all .15s;
+}
+input:focus, textarea:focus, select:focus {
+    outline: none; border-color: var(--primary);
+    background: #fff; box-shadow: 0 0 0 4px rgba(99,102,241,.1);
+}
+textarea { resize: vertical; min-height: 70px; }
+
+/* BUTTONS */
+.btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: none; padding: 11px 20px; border-radius: 10px;
+    font-weight: 600; font-size: .9rem; font-family: inherit;
+    cursor: pointer; transition: all .2s;
+}
+.btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-d));
+    color: #fff; box-shadow: 0 4px 14px rgba(99,102,241,.35);
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,.45); }
+.btn-secondary {
+    background: #f1f5f9; color: var(--text); border: 1px solid var(--border);
+}
+.btn-secondary:hover { background: #e2e8f0; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #dc2626; }
+.btn-warning { background: var(--warning); color: #fff; }
+.btn-warning:hover { background: #d97706; }
+.btn-sm { padding: 6px 12px; font-size: .8rem; border-radius: 8px; }
+
+/* MESSAGES */
+.msg {
+    padding: 12px 16px; border-radius: 10px; margin-top: 12px;
+    font-size: .9rem; font-weight: 500; display: none;
+    white-space: pre-line; line-height: 1.5;
+}
+.msg.ok { background: #ecfdf5; color: #065f46; display: block; border-left: 4px solid var(--success); }
+.msg.err { background: #fef2f2; color: #991b1b; display: block; border-left: 4px solid var(--danger); }
+
+/* TABLE */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+th {
+    color: var(--muted); font-size: .72rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .05em;
+    white-space: nowrap;
+}
+tbody tr { transition: background .15s; }
+tbody tr:hover { background: #f8fafc; }
+.empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: .9rem; }
+.plate-tag {
+    background: #f1f5f9; padding: 3px 8px; border-radius: 6px;
+    font-weight: 600; font-family: 'Courier New', monospace;
+    letter-spacing: .05em; font-size: .85rem;
+}
+
+/* SEARCH */
+.search-bar { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+.search-bar input { flex: 1; min-width: 220px; }
+
+/* MODAL */
+.modal-overlay {
+    position: fixed; inset: 0; background: rgba(15,23,42,.65);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px; z-index: 100; backdrop-filter: blur(4px);
+}
+.modal-overlay.show { display: flex; }
+.modal {
+    background: #fff; border-radius: 16px; padding: 28px;
+    width: 100%; max-width: 420px; box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    animation: pop .25s ease;
+}
+@keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal h3 { font-size: 1.15rem; margin-bottom: 6px; color: var(--text); }
+.modal p { color: var(--muted); font-size: .9rem; margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+.modal label { margin-top: 8px; }
+
+@media (max-width: 640px) {
+    .topbar { flex-direction: column; align-items: flex-start; }
+    .brand h1 { font-size: 1.15rem; }
+    .card { padding: 18px; }
+    th, td { padding: 10px 6px; font-size: .82rem; }
+    th:nth-child(4), td:nth-child(4) { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="topbar">
+        <div class="brand">
+            <div class="logo">🅿️</div>
+            <div>
+                <h1>{% block header_title %}Estacionamento Inteligente{% endblock %}</h1>
+                <p>{% block header_sub %}Sistema de gerenciamento{% endblock %}</p>
+            </div>
+        </div>
+        <nav class="nav">
+            <a href="/" class="{% block nav_home %}{% endblock %}">🏠 Vagas</a>
+            <a href="/veiculos" class="{% block nav_veiculos %}{% endblock %}">🚗 Veículos</a>
+            <a href="/clientes" class="{% block nav_clientes %}{% endblock %}">👤 Clientes</a>
+        </nav>
+    </div>
+
+    {% block content %}{% endblock %}
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>
